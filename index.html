@@ -1,0 +1,720 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <base target="_self">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FacturaPro - Gestion Commerciale</title>
+    <meta name="description" content="Application complète de facturation, devis, gestion clients et produits">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#1e40af",
+                        secondary: "#3b82f6",
+                        accent: "#10b981",
+                        danger: "#ef4444",
+                        warning: "#f59e0b",
+                        light: "#f8fafc"
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <!-- Header avec logo -->
+    <header class="bg-white shadow-lg border-b border-gray-200 sticky top-0 z-40">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between py-4">
+                <div class="flex items-center space-x-4">
+                    <div id="companyLogo" class="w-12 h-12 bg-primary rounded-lg flex items-center justify-center overflow-hidden">
+                        <img id="logoPreview" src="" alt="Logo entreprise" class="w-full h-full object-contain hidden">
+                        <span id="logoPlaceholder" class="text-white font-bold text-xl">FP</span>
+                    </div>
+                    <div>
+                        <h1 id="companyName" class="text-2xl font-bold text-gray-800">FacturaPro</h1>
+                        <p id="companyTagline" class="text-sm text-gray-600">Gestion Commerciale Complète</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="openSettingsModal()" class="bg-white border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors">
+                        <i class="fas fa-cog mr-2"></i>Paramètres
+                    </button>
+                    <div class="text-right">
+                        <p class="font-semibold text-gray-800">Admin</p>
+                        <p class="text-sm text-gray-600">En ligne</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation principale -->
+    <nav class="bg-primary text-white sticky top-16 z-30">
+        <div class="container mx-auto px-4">
+            <div class="flex space-x-8 py-3 overflow-x-auto">
+                <button class="nav-btn active flex items-center space-x-2" data-section="dashboard">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Tableau de Bord</span>
+                </button>
+                <button class="nav-btn flex items-center space-x-2" data-section="clients">
+                    <i class="fas fa-users"></i>
+                    <span>Clients</span>
+                </button>
+                <button class="nav-btn flex items-center space-x-2" data-section="products">
+                    <i class="fas fa-boxes"></i>
+                    <span>Produits</span>
+                </button>
+                <button class="nav-btn flex items-center space-x-2" data-section="devis">
+                    <i class="fas fa-file-invoice"></i>
+                    <span>Devis</span>
+                </button>
+                <button class="nav-btn flex items-center space-x-2" data-section="factures">
+                    <i class="fas fa-receipt"></i>
+                    <span>Factures</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- Indicateur de chargement -->
+        <div id="loadingIndicator" class="fixed top-0 left-0 w-full h-1 bg-primary z-50 hidden">
+            <div class="h-full bg-secondary animate-pulse"></div>
+        </div>
+
+        <!-- Notifications toast -->
+        <div id="toastContainer" class="fixed top-24 right-4 z-50 space-y-2"></div>
+
+        <!-- Tableau de Bord -->
+        <section id="dashboard" class="section active">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Tableau de Bord</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="exportDashboardData()">
+                        <i class="fas fa-file-excel mr-2"></i>Exporter Excel
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cartes de statistiques -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow p-6 border-l-4 border-primary">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">Clients Actifs</p>
+                            <p class="text-2xl font-bold text-gray-800">156</p>
+                        </div>
+                        <i class="fas fa-users text-3xl text-primary"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow p-6 border-l-4 border-secondary">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">Devis en Cours</p>
+                            <p class="text-2xl font-bold text-gray-800">24</p>
+                        </div>
+                        <i class="fas fa-file-invoice text-3xl text-secondary"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow p-6 border-l-4 border-accent">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">Factures Impayées</p>
+                            <p class="text-2xl font-bold text-gray-800">8</p>
+                        </div>
+                        <i class="fas fa-exclamation-triangle text-3xl text-accent"></i>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow p-6 border-l-4 border-warning">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-gray-600">CA du Mois</p>
+                            <p class="text-2xl font-bold text-gray-800">125,430 €</p>
+                        </div>
+                        <i class="fas fa-euro-sign text-3xl text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gestion Clients avec Export Excel -->
+        <section id="clients" class="section hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Gestion des Clients</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="openClientModal()">
+                        <i class="fas fa-plus mr-2"></i>Nouveau Client
+                    </button>
+                    <button class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors" onclick="exportClientsToExcel()">
+                        <i class="fas fa-file-excel mr-2"></i>Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="p-4 border-b border-gray-200">
+                    <div class="flex space-x-4">
+                        <div class="flex-1 relative">
+                            <input type="text" placeholder="Rechercher un client..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg">
+                            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Téléphone</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Solde</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="clientsTableBody">
+                            <!-- Les clients seront ajoutés dynamiquement -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gestion Produits avec Export Excel -->
+        <section id="products" class="section hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Gestion des Produits</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="openProductModal()">
+                        <i class="fas fa-plus mr-2"></i>Nouveau Produit
+                    </button>
+                    <button class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors" onclick="exportProductsToExcel()">
+                        <i class="fas fa-file-excel mr-2"></i>Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Référence</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prix</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Garantie</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="productsTableBody">
+                            <!-- Les produits seront ajoutés dynamiquement -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gestion Devis avec Personnalisation -->
+        <section id="devis" class="section hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Devis</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="openDevisModal()">
+                        <i class="fas fa-plus mr-2"></i>Nouveau Devis
+                    </button>
+                    <button class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors" onclick="exportDevisToExcel()">
+                        <i class="fas fa-file-excel mr-2"></i>Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow p-6 mb-6">
+                <h3 class="text-lg font-semibold mb-4">Créer un Devis Personnalisé</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Client</label>
+                        <select class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                            <option>Sélectionner un client</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Date d'échéance</label>
+                        <input type="date" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Aperçu du devis avec logo -->
+            <div class="bg-white rounded-lg shadow p-8">
+                <div class="border-2 border-dashed border-gray-300 p-8 rounded-lg">
+                    <!-- En-tête avec logo personnalisé -->
+                    <div class="flex justify-between items-start mb-8">
+                        <div>
+                            <div class="flex items-center space-x-4 mb-4">
+                                <div id="invoiceLogo" class="w-16 h-16 bg-primary rounded-lg flex items-center justify-center overflow-hidden">
+                                    <img id="invoiceLogoPreview" src="" alt="Logo entreprise" class="w-full h-full object-contain hidden">
+                                    <span id="invoiceLogoPlaceholder" class="text-white font-bold text-lg">FP</span>
+                                </div>
+                                <div>
+                                    <h3 id="invoiceCompanyName" class="text-2xl font-bold text-gray-800">Votre Entreprise</h3>
+                                    <p id="invoiceCompanyInfo" class="text-gray-600">Informations de votre société</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <h2 class="text-3xl font-bold text-primary mb-2">DEVIS</h2>
+                            <p class="text-gray-600">N° DEV-2024-001</p>
+                            <p class="text-gray-600">Date: 15/12/2024</p>
+                        </div>
+                    </div>
+
+                    <!-- Corps du devis -->
+                    <div class="mb-8">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-300 px-4 py-2 text-left">Description</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-center">Quantité</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-right">Prix Unitaire</th>
+                                    <th class="border border-gray-300 px-4 py-2 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="border border-gray-300 px-4 py-2">Produit Exemple</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-center">2</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-right">150,00 €</td>
+                                    <td class="border border-gray-300 px-4 py-2 text-right">300,00 €</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pied de page personnalisé -->
+                    <div class="border-t border-gray-300 pt-4">
+                        <p id="invoiceFooter" class="text-sm text-gray-600 text-center">
+                            Garantie: 1 an sur tous les produits • Conditions de paiement: Chèque, Virement, Espèces
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gestion Factures avec Personnalisation -->
+        <section id="factures" class="section hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Factures</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors" onclick="openFactureModal()">
+                        <i class="fas fa-plus mr-2"></i>Nouvelle Facture
+                    </button>
+                    <button class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors" onclick="exportFacturesToExcel()">
+                        <i class="fas fa-file-excel mr-2"></i>Excel
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">N° Facture</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Montant</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="facturesTableBody">
+                            <!-- Les factures seront ajoutés dynamiquement -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Paramètres Entreprise -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">Paramètres de l'Entreprise</h3>
+                <button onclick="closeSettingsModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="companySettingsForm" class="space-y-6">
+                <!-- Section Logo -->
+                <div>
+                    <h4 class="font-semibold mb-4">Logo de l'Entreprise</h4>
+                    <div class="flex items-center space-x-6">
+                        <div class="w-24 h-24 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden">
+                            <img id="settingsLogoPreview" src="" alt="Logo preview" class="w-full h-full object-contain hidden">
+                            <div id="settingsLogoPlaceholder" class="text-center">
+                                <i class="fas fa-building text-2xl text-gray-400 mb-2"></i>
+                                <p class="text-xs text-gray-500">Logo</p>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <input type="file" id="logoUpload" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                            <button type="button" onclick="document.getElementById('logoUpload').click()" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                                <i class="fas fa-upload mr-2"></i>Choisir un logo
+                            </button>
+                            <p class="text-sm text-gray-500 mt-2">Formats supportés: JPG, PNG, SVG (max. 2MB)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informations Entreprise -->
+                <div>
+                    <h4 class="font-semibold mb-4">Informations de l'Entreprise</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Nom de l'entreprise *</label>
+                            <input type="text" id="companyNameInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="FacturaPro" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Slogan</label>
+                            <input type="text" id="companyTaglineInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="Gestion Commerciale Complète">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Adresse</label>
+                            <textarea id="companyAddressInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" rows="3">123 Avenue des Entreprises, 75008 Paris</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Téléphone</label>
+                            <input type="tel" id="companyPhoneInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="+33 1 23 45 67 89">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                            <input type="email" id="companyEmailInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="contact@facturapro.fr">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">SIRET</label>
+                            <input type="text" id="companySiretInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="123 456 789 00012">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">TVA Intra.</label>
+                            <input type="text" id="companyTvaInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="FR12 345 678 912">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Paramètres Facturation -->
+                <div>
+                    <h4 class="font-semibold mb-4">Paramètres de Facturation</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Devise par défaut</label>
+                            <select id="defaultCurrency" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="EUR">Euro (€)</option>
+                                <option value="XOF">Franc CFA (FCFA)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Conditions de paiement</label>
+                            <input type="text" id="paymentTerms" class="w-full px-3 py-2 border border-gray-300 rounded-lg" value="30 jours net">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Pied de page factures/devis</label>
+                            <textarea id="invoiceFooterText" class="w-full px-3 py-2 border border-gray-300 rounded-lg" rows="2">Garantie: 1 an sur tous les produits • Conditions de paiement: Chèque, Virement, Espèces</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex space-x-2 pt-4">
+                    <button type="button" onclick="closeSettingsModal()" class="flex-1 bg-gray-200 text-gray-700 py-2 rounded hover:bg-gray-300 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" class="flex-1 bg-primary text-white py-2 rounded hover:bg-blue-700 transition-colors">
+                        Enregistrer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Nouveau Client -->
+    <div id="clientModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">Nouveau Client</h3>
+                <button onclick="closeClientModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="clientForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nom *</label>
+                        <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                        <input type="email" class="w-full px-3 py-2 border border-gray-300 rounded-lg" required>
+                    </div>
+                </div>
+                <div class="flex space-x-2 pt-4">
+                    <button type="button" onclick="closeClientModal()" class="flex-1 bg-gray-200 text-gray-700 py-2 rounded hover:bg-gray-300 transition-colors">
+                        Annuler
+                    </button>
+                    <button type="submit" class="flex-1 bg-primary text-white py-2 rounded hover:bg-blue-700 transition-colors">
+                        Enregistrer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<script>
+    // Données de l'entreprise
+    let companySettings = {
+        logo: null,
+        name: "FacturaPro",
+        tagline: "Gestion Commerciale Complète",
+        address: "123 Avenue des Entreprises, 75008 Paris",
+        phone: "+33 1 23 45 67 89",
+        email: "contact@facturapro.fr",
+        siret: "123 456 789 00012",
+        tva: "FR12 345 678 912",
+        currency: "EUR",
+        paymentTerms: "30 jours net",
+        invoiceFooter: "Garantie: 1 an sur tous les produits • Conditions de paiement: Chèque, Virement, Espèces"
+    };
+
+    // Données exemple
+    const clients = [
+        {
+            "id": "CLI-001",
+            "nom": "SARL TechnoPlus",
+            "email": "contact@technoplus.fr",
+            "telephone": "+33 1 23 45 67 89",
+            "adresse": "123 Avenue des Champs, 75008 Paris",
+            "solde": 0,
+            "statut": "Actif"
+        },
+        {
+            "id": "CLI-002", 
+            "nom": "Entreprise ProService",
+            "email": "info@proservice.fr",
+            "telephone": "+33 1 98 76 54 32",
+            "adresse": "456 Rue du Commerce, 69002 Lyon", 
+            "solde": 1250.00,
+            "statut": "Actif"
+        }
+    ];
+
+    const produits = [
+        {
+            "id": "PROD-001",
+            "nom": "Ordinateur Portable Pro",
+            "reference": "PROD-001", 
+            "prix": 899.00,
+            "stock": 15,
+            "garantie": "1 an",
+            "statut": "En Stock"
+        },
+        {
+            "id": "PROD-002",
+            "nom": "Écran 24 pouces",
+            "reference": "PROD-002",
+            "prix": 199.00,
+            "stock": 8,
+            "garantie": "2 ans", 
+            "statut": "En Stock"
+        }
+    ];
+
+    const factures = [
+        {
+            "id": "FAC-2024-00123",
+            "client": "SARL TechnoPlus",
+            "date": "2024-12-01",
+            "montant": 1250.00,
+            "statut": "Payée"
+        },
+        {
+            "id": "FAC-2024-00124",
+            "client": "Entreprise ProService", 
+            "date": "2024-12-05",
+            "montant": 890.00,
+            "statut": "En attente"
+        }
+    ];
+
+    // Fonctions d'export Excel
+    function exportToExcel(data, filename, headers) {
+        showLoading();
+        
+        try {
+            const ws = XLSX.utils.json_to_sheet(data, { header: headers });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Données");
+            
+            // Générer le fichier Excel
+            XLSX.writeFile(wb, `${filename}_${new Date().toISOString().split('T')[0]}.xlsx`);
+            
+            showToast(`Export ${filename} réussi`, "success");
+        } catch (error) {
+            console.error("Erreur lors de l'export Excel:", error);
+            showToast("Erreur lors de l'export", "error");
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function exportClientsToExcel() {
+        const data = clients.map(client => ({
+            "Code Client": client.id,
+            "Nom": client.nom,
+            "Email": client.email,
+            "Téléphone": client.telephone,
+            "Adresse": client.adresse,
+            "Solde (€)": client.solde,
+            "Statut": client.statut
+        }));
+        
+        exportToExcel(data, "clients", ["Code Client", "Nom", "Email", "Téléphone", "Adresse", "Solde (€)", "Statut"]);
+    }
+
+    function exportProductsToExcel() {
+        const data = produits.map(produit => ({
+            "Référence": produit.reference,
+            "Nom": produit.nom,
+            "Prix (€)": produit.prix,
+            "Stock": produit.stock,
+            "Garantie": produit.garantie,
+            "Statut": produit.statut
+        }));
+        
+        exportToExcel(data, "produits", ["Référence", "Nom", "Prix (€)", "Stock", "Garantie", "Statut"]);
+    }
+
+    function exportFacturesToExcel() {
+        const data = factures.map(facture => ({
+            "N° Facture": facture.id,
+            "Client": facture.client,
+            "Date": facture.date,
+            "Montant (€)": facture.montant,
+            "Statut": facture.statut
+        }));
+        
+        exportToExcel(data, "factures", ["N° Facture", "Client", "Date", "Montant (€)", "Statut"]);
+    }
+
+    function exportDevisToExcel() {
+        const devisData = [
+            {
+                "N° Devis": "DEV-2024-001",
+                "Client": "SARL TechnoPlus",
+                "Date": "2024-12-10",
+                "Montant (€)": 1500.00,
+                "Statut": "En attente"
+            }
+        ];
+        
+        exportToExcel(devisData, "devis", ["N° Devis", "Client", "Date", "Montant (€)", "Statut"]);
+    }
+
+    function exportDashboardData() {
+        const dashboardData = [
+            {
+                "Métrique": "Clients Actifs",
+                "Valeur": 156,
+                "Évolution": "+12%"
+            },
+            {
+                "Métrique": "Devis en Cours", 
+                "Valeur": 24,
+                "Évolution": "+8%"
+            },
+            {
+                "Métrique": "Factures Impayées",
+                "Valeur": 8, 
+                "Évolution": "-3%"
+            },
+            {
+                "Métrique": "CA du Mois",
+                "Valeur": "125,430 €",
+                "Évolution": "+15%"
+            }
+        ];
+        
+        exportToExcel(dashboardData, "tableau_de_bord", ["Métrique", "Valeur", "Évolution"]);
+    }
+
+    // Gestion du logo
+    function handleLogoUpload(event) {
+        const file = event.target.files[0];
+        if (file) {
+            if (file.size > 2 * 1024 * 1024) {
+                showToast("Le fichier est trop volumineux (max. 2MB)", "error");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                companySettings.logo = e.target.result;
+                
+                // Mettre à jour les aperçus
+                updateLogoPreviews();
+                showToast("Logo téléchargé avec succès", "success");
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function updateLogoPreviews() {
+        const logoPreviews = [
+            document.getElementById('logoPreview'),
+            document.getElementById('invoiceLogoPreview'),
+            document.getElementById('settingsLogoPreview')
+        ];
+        
+        const logoPlaceholders = [
+            document.getElementById('logoPlaceholder'),
+            document.getElementById('invoiceLogoPlaceholder'),
+            document.getElementById('settingsLogoPlaceholder')
+        ];
+
+        if (companySettings.logo) {
+            logoPreviews.forEach(preview => {
+                if (preview) {
+                    preview.src = companySettings.logo;
+                    preview.classList.remove('hidden');
+                }
+            });
+            logoPlaceholders.forEach(placeholder => {
+                if (placeholder) placeholder.classList.add('hidden');
+            });
+        } else {
+            logoPreviews.forEach(preview => {
+                if (preview) preview.classList.add('hidden');
+            });
+            logoPlaceholders.forEach(placeholder => {
+                if (placeholder) placeholder.classList.remove('hidden');
+            });
+        }
+    }
+
+    // Gestion des paramètres
+    function openSettingsModal() {
+        document.getElementById('settingsModal').classList.remove('hidden');
+        loadCompanySettings();
+    }
+
+    function closeSettingsModal() {
